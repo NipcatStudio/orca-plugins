@@ -67,6 +67,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nipcatstudio.gemlatch",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/NipcatStudio/orca-plugins.git",
+        "ref": "main",
+        "path": "plugins/gemlatch"
+      },
+      "releases": [
+        {
+          "version": "0.1.0",
+          "commit": "3124c535f731112bbb192a89b2bfb11d1db462f5",
+          "contentHash": "b9464205f5ee2acc1b9fa55cb5e41fb52191c757fbea7a379964ecd52b96a234",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.276",
+          "name": "GemLatch",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "GemLatch preview"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
