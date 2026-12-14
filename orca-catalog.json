@@ -38,6 +38,35 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nipcatstudio.unreal-connector",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/NipcatStudio/orca-plugins.git",
+        "ref": "main",
+        "path": "plugins/unreal-connector"
+      },
+      "releases": [
+        {
+          "version": "0.1.0",
+          "commit": "4a256095f23f4a8e363b139c4bcf0a551a6fd4f0",
+          "contentHash": "3bd4d6dbc52ac133fb7100e7cfc101791a718584c7fde2f3a2195493bf6020ea",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.276",
+          "name": "Unreal Connector",
+          "contributes": [
+            {
+              "kind": "statusBarItems",
+              "name": "daemon: off"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "UE: unknown"
+            }
+          ]
+        }
+      ]
     }
   ]
 }
