@@ -1,0 +1,43 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-catalog.v2.schema.json",
+  "catalogVersion": 2,
+  "name": "Nipcat Studio Orca Plugins",
+  "owner": "NipcatStudio",
+  "plugins": [
+    {
+      "id": "nipcatstudio.discord-connector",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/NipcatStudio/orca-plugins.git",
+        "ref": "main",
+        "path": "plugins/discord-connector"
+      },
+      "releases": [
+        {
+          "version": "0.1.0",
+          "commit": "28656afa8f3a97ce2af393017f29afd7517b3783",
+          "contentHash": "8dbd6fd6ddc23ca779b72ff9cf9be0a81e2d162faae3618765956b91fbc16fce",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.309",
+          "name": "Discord Connector",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Discord settings"
+            },
+            {
+              "kind": "localChannels",
+              "name": "Discord",
+              "detail": "discord-bot"
+            }
+          ],
+          "capabilities": [
+            "bots:channel",
+            "secrets:own",
+            "storage:own"
+          ]
+        }
+      ]
+    }
+  ]
+}
