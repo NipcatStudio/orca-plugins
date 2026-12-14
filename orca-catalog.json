@@ -14,6 +14,30 @@
       },
       "releases": [
         {
+          "version": "0.5.4",
+          "commit": "02f7d014d61ce5d2ebccfe37adc695a58fbf7ce6",
+          "contentHash": "0d2459a747f4aab543cb84bde505596f77c95aa8c9dfa2dd4ce839cb5416e4ff",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.309",
+          "name": "Discord Connector",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Discord settings"
+            },
+            {
+              "kind": "localChannels",
+              "name": "Discord",
+              "detail": "discord-bot"
+            }
+          ],
+          "capabilities": [
+            "bots:channel",
+            "secrets:own",
+            "storage:own"
+          ]
+        },
+        {
           "version": "0.5.3",
           "commit": "73a5e3b43d5283074d85c2b1331bde6b347595b8",
           "contentHash": "71514b421e218e1719d5e10c07a3c050f5b582fd0b2fb1d41ef6308feeb177c3",
