@@ -1,0 +1,5 @@
+{
+  "nodePath": "node",
+  "cliScript": "dist/feishu-conn.mjs",
+  "mcpScript": "dist/feishu-mcp.mjs"
+}

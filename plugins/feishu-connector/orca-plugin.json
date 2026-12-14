@@ -1,0 +1,130 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "feishu-connector",
+  "name": "Feishu Connector",
+  "version": "0.2.0",
+  "description": "Hosts the Feishu/Lark Bot channel on this computer: long connection, threads, Card 2.0 cards, Item Topics, and the Bot's Feishu settings panel.",
+  "author": {
+    "name": "Orca Feishu Connector"
+  },
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.309"
+  },
+  "pluginApi": 1,
+  "main": "dist/main.mjs",
+  "contributes": {
+    "localChannels": [
+      {
+        "source": "feishu",
+        "displayName": "Feishu",
+        "linkHosts": [
+          "applink.feishu.cn",
+          "applink.larksuite.com"
+        ],
+        "settingsPanelId": "feishu-settings",
+        "preambleToolLine": "Feishu chats and threads: use the feishu MCP tools (status, list_chats, read_messages, read_thread, list_members, download_resource).",
+        "preambleRuleLine": "Answer the Feishu thread you were woken from with the bot reply command; never post to Feishu with ad-hoc scripts.",
+        "capabilities": {
+          "outbox": true,
+          "leaveThread": true,
+          "askerImages": true,
+          "itemTopics": true,
+          "nativeCardFormats": [
+            "feishu-card-2.0"
+          ],
+          "readOnlyVerbs": [
+            "doctor",
+            "chats",
+            "read",
+            "listen"
+          ]
+        }
+      }
+    ],
+    "panels": [
+      {
+        "id": "feishu-settings",
+        "title": "Feishu Settings",
+        "icon": "plug",
+        "entry": "panel/settings.html",
+        "ui": "html"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "feishu",
+        "text": "Feishu: Disconnected",
+        "icon": "plug",
+        "tone": "neutral",
+        "tooltip": "Feishu connector is not configured or disconnected. Click to run diagnostics.",
+        "command": "feishu.doctor"
+      }
+    ],
+    "commands": [
+      {
+        "id": "feishu.doctor",
+        "title": "Feishu: Run Connector Diagnostics"
+      },
+      {
+        "id": "feishu.configSummary",
+        "title": "Feishu: Show Redacted Config Summary"
+      }
+    ],
+    "settings": [
+      {
+        "key": "defaultAppId",
+        "title": "Default Feishu App ID",
+        "description": "Optional Feishu App ID (cli_xxx) to monitor. Leave empty to use the default app in ~/.orca/feishu/apps.json. Never store App Secrets here.",
+        "type": "string",
+        "placeholder": "cli_xxxxxxxxxxxx"
+      },
+      {
+        "key": "brand",
+        "title": "Platform Brand",
+        "description": "Feishu (CN) or Lark (International).",
+        "type": "string",
+        "default": "feishu",
+        "enum": [
+          "feishu",
+          "lark"
+        ],
+        "enumLabels": [
+          "Feishu (CN)",
+          "Lark (Global)"
+        ]
+      },
+      {
+        "key": "pollIntervalSec",
+        "title": "Status Poll Interval (seconds)",
+        "description": "How often the plugin worker refreshes the local Feishu connector status.",
+        "type": "integer",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 300
+      },
+      {
+        "key": "cliCommand",
+        "title": "Diagnostic CLI Command",
+        "description": "Optional executable or script path for feishu-conn used by diagnostic commands. Leave empty to use the staged local build automatically.",
+        "type": "string",
+        "default": "",
+        "placeholder": "feishu-conn"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "bots:channel"
+    }
+  ],
+  "repository": "https://github.com/NipcatStudio/orca-plugins"
+}

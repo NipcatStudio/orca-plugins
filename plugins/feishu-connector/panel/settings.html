@@ -1,0 +1,656 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feishu Settings</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 14px;
+    font: 12.5px/1.5 var(--orca-font-sans, system-ui, sans-serif);
+    color: var(--orca-foreground, #111);
+    background: var(--orca-background, #fff);
+  }
+  h2 { font-size: 13px; margin: 0 0 8px; }
+  h3 { font-size: 12px; margin: 0 0 6px; color: var(--orca-muted-foreground, #666); text-transform: uppercase; letter-spacing: .04em; }
+  section {
+    border: 1px solid var(--orca-border, #ddd);
+    border-radius: var(--orca-radius, 8px);
+    background: var(--orca-card, transparent);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  header .grow { flex: 1; min-width: 0; }
+  header .name { font-weight: 600; }
+  header .sub { color: var(--orca-muted-foreground, #666); font-size: 11.5px; }
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px;
+    border: 1px solid var(--orca-border, #ddd); color: var(--orca-muted-foreground, #666);
+  }
+  .badge.ok { color: #0a7f43; border-color: #0a7f4355; }
+  .badge.warn { color: #a86400; border-color: #a8640055; }
+  .badge.err { color: var(--orca-destructive, #b91c1c); border-color: #b91c1c55; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 6px; }
+  .row > label { display: inline-flex; gap: 6px; align-items: center; }
+  .row > label.wide { flex: 1 1 260px; }
+  .field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+  .field > span { color: var(--orca-muted-foreground, #666); font-size: 11.5px; }
+  input[type="text"], input[type="password"], input[type="number"], select {
+    font: inherit; color: inherit; background: var(--orca-input, transparent);
+    border: 1px solid var(--orca-border, #ddd); border-radius: 6px; padding: 4px 7px; min-width: 120px;
+  }
+  input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus, select:focus {
+    outline: 2px solid var(--orca-ring, #7aa7ff55); outline-offset: 1px;
+  }
+  button {
+    font: inherit; cursor: pointer; padding: 4px 10px; border-radius: 6px;
+    border: 1px solid var(--orca-border, #ddd); background: var(--orca-secondary, transparent);
+    color: inherit;
+  }
+  button.primary { background: var(--orca-primary, #2563eb); border-color: transparent; color: var(--orca-primary-foreground, #fff); }
+  button.danger { color: var(--orca-destructive, #b91c1c); }
+  button:disabled { opacity: .55; cursor: default; }
+  .hint { color: var(--orca-muted-foreground, #666); font-size: 11.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px; border-radius: 999px;
+    border: 1px solid var(--orca-border, #ddd); font-family: var(--orca-font-mono, monospace); font-size: 11px;
+  }
+  .chip button { border: 0; background: none; padding: 0 0 0 2px; color: var(--orca-muted-foreground, #666); }
+  ul.plain { list-style: none; margin: 0; padding: 0; }
+  ul.plain li { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--orca-border, #eee); }
+  ul.plain li:last-child { border-bottom: 0; }
+  ul.plain li .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  code { font-family: var(--orca-font-mono, monospace); font-size: 11px; }
+  .mono { font-family: var(--orca-font-mono, monospace); font-size: 11px; }
+  footer { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+  footer .grow { flex: 1; min-width: 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="grow">
+      <div class="name" id="bot-name">Feishu</div>
+      <div class="sub" id="bot-sub">Loading this Bot's Feishu connection…</div>
+    </div>
+    <span class="badge" id="state-badge">…</span>
+    <button id="refresh" type="button">Refresh</button>
+  </header>
+
+  <div id="notice" class="hidden" style="border:1px solid var(--orca-border,#ddd);border-radius:6px;padding:8px 10px;margin-bottom:10px"></div>
+
+  <div id="bot-picker" class="field hidden">
+    <span>Bot</span>
+    <select id="bot-select"></select>
+  </div>
+
+  <section id="setup">
+    <h3>Feishu app</h3>
+    <div class="row">
+      <label class="wide"><span>App ID</span><input id="app-id" type="text" placeholder="cli_xxxxxxxxxxxx" spellcheck="false"></label>
+      <label><span>Brand</span>
+        <select id="brand">
+          <option value="feishu">Feishu (CN)</option>
+          <option value="lark">Lark (Global)</option>
+        </select>
+      </label>
+    </div>
+    <div class="field">
+      <span>App Secret (encrypted on this computer; leave empty to keep the stored one)</span>
+      <input id="app-secret" type="password" placeholder="••••••••" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="row">
+      <button id="test" type="button">Test credential</button>
+      <button id="connect" class="primary" type="button">Save and connect</button>
+      <span class="hint" id="setup-result"></span>
+    </div>
+  </section>
+
+  <section id="connection">
+    <h3>Connection</h3>
+    <div class="row">
+      <label><input id="enabled" type="checkbox"> Channel enabled</label>
+      <label><input id="direct-messages" type="checkbox"> Answer direct messages</label>
+      <label><input id="read-only" type="checkbox"> Read-only (never post)</label>
+      <label><input id="proactive-writes" type="checkbox"> Allow proactive writes</label>
+    </div>
+    <div class="row">
+      <label><span>Outside whitelist</span>
+        <select id="other-chats"></select>
+      </label>
+      <label><span>Default Lane</span>
+        <select id="default-lane"></select>
+      </label>
+      <label><span>Active topic hours</span>
+        <input id="active-topic-hours" type="number" min="0" max="720" step="1" style="width:80px">
+      </label>
+      <label><span>Acknowledge with</span>
+        <select id="ack-emoji"></select>
+      </label>
+      <button id="disconnect" class="danger" type="button">Disconnect</button>
+    </div>
+    <div class="hint" id="connection-hint"></div>
+  </section>
+
+  <section id="chats">
+    <h3>Whitelisted group chats</h3>
+    <div class="row">
+      <button id="load-chats" type="button">Load chats from Feishu</button>
+      <label class="wide"><span>Add by chat id</span><input id="manual-chat" type="text" placeholder="oc_xxxxxxxxxxxx" spellcheck="false"></label>
+      <button id="add-chat" type="button">Add</button>
+    </div>
+    <ul class="plain" id="chat-list"></ul>
+    <div class="hint" id="chat-hint">Only whitelisted chats answer; the Item Topics group is added automatically.</div>
+  </section>
+
+  <section id="owner">
+    <h3>Owner open_ids</h3>
+    <div class="chips" id="owner-chips"></div>
+    <div class="row">
+      <label class="wide"><span>Add an open_id</span><input id="owner-input" type="text" placeholder="ou_xxxxxxxxxxxx" spellcheck="false"></label>
+      <button id="add-owner" type="button">Add owner</button>
+    </div>
+    <div class="row">
+      <label class="wide"><span>Sync members of</span><select id="member-chat"></select></label>
+      <button id="sync-members" type="button">Sync members</button>
+      <span class="hint" id="members-result"></span>
+    </div>
+    <div class="hint">People who wrote to the Bot recently (pick one as owner):</div>
+    <ul class="plain" id="recent-senders"></ul>
+    <div class="hint">Members synced from this Bot's chats:</div>
+    <ul class="plain" id="members"></ul>
+  </section>
+
+  <section id="items">
+    <h3>Item Topics (1 Issue = 1 Topic)</h3>
+    <div class="row">
+      <label><input id="items-enabled" type="checkbox"> Mirror Bot Items into a Feishu topic group</label>
+      <label><span>Group</span><select id="items-chat"></select></label>
+      <label><span>New topics</span><select id="items-mode"></select></label>
+    </div>
+    <div class="row">
+      <button id="sync-items" type="button">Sync existing open items</button>
+      <span class="hint" id="items-result"></span>
+    </div>
+    <div class="hint">Root cards update in place; Needs you cards mention the owners above.</div>
+  </section>
+
+  <footer>
+    <button id="save" class="primary" type="button">Save settings</button>
+    <span class="grow hint" id="save-result"></span>
+  </footer>
+</div>
+<script>
+'use strict'
+(function () {
+  var panelId = 'feishu-settings'
+  var constants = { brands: ['feishu', 'lark'], listenModes: ['mentions', 'all'], otherChatsPolicies: ['none', 'mentions', 'all'], ackEmojiPresets: ['OnIt', 'Typing', 'THINKING', 'DONE', 'SMILE', 'none'], newTopicModes: ['route_and_reuse', 'create_item'] }
+  var state = { bots: [], bot: null, botId: null, chats: [], listed: [], dirty: false }
+
+  function $(id) { return document.getElementById(id) }
+  function text(id, value) { var el = $(id); if (el) { el.textContent = value == null ? '' : String(value) } }
+  function show(id, visible) { var el = $(id); if (el) { el.classList.toggle('hidden', !visible) } }
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    })
+  }
+
+  function botIdFromFrameName() {
+    var parts = String(window.name || '').split(':')
+    var at = parts.indexOf(panelId)
+    var candidate = at >= 0 ? parts[at + 1] : ''
+    return candidate && candidate.trim() ? candidate.trim() : null
+  }
+
+  function ready() {
+    return new Promise(function (resolve, reject) {
+      if (window.orca && window.orca.plugin) { resolve(window.orca); return }
+      var tries = 0
+      var timer = setInterval(function () {
+        tries += 1
+        if (window.orca && window.orca.plugin) { clearInterval(timer); resolve(window.orca); return }
+        if (tries > 100) { clearInterval(timer); reject(new Error('The Orca panel bridge is not available.')) }
+      }, 50)
+    })
+  }
+
+  var orca = null
+  function request(name, input) {
+    if (!orca) { return Promise.reject(new Error('The Orca panel bridge is not available.')) }
+    return orca.plugin.request(name, input)
+  }
+
+  function notice(message, tone) {
+    var el = $('notice')
+    if (!message) { el.classList.add('hidden'); el.textContent = ''; return }
+    el.classList.remove('hidden')
+    el.textContent = message
+    el.style.borderColor = tone === 'error' ? 'var(--orca-destructive,#b91c1c)' : 'var(--orca-border,#ddd)'
+    el.style.color = tone === 'error' ? 'var(--orca-destructive,#b91c1c)' : 'inherit'
+  }
+
+  function fillSelect(id, values, labels, current) {
+    var el = $(id)
+    if (!el) { return }
+    el.innerHTML = ''
+    values.forEach(function (value) {
+      var option = document.createElement('option')
+      option.value = value
+      option.textContent = labels && labels[value] ? labels[value] : value
+      if (value === current) { option.selected = true }
+      el.appendChild(option)
+    })
+  }
+
+  function status() {
+    return state.bot && state.bot.status ? state.bot.status : null
+  }
+
+  function renderBots() {
+    var select = $('bot-select')
+    select.innerHTML = ''
+    state.bots.forEach(function (bot) {
+      var option = document.createElement('option')
+      option.value = bot.id
+      option.textContent = bot.name || bot.id
+      if (bot.id === state.botId) { option.selected = true }
+      select.appendChild(option)
+    })
+  }
+
+  function renderChats() {
+    var list = $('chat-list')
+    list.innerHTML = ''
+    var rows = state.chats.slice().sort(function (a, b) {
+      return (b.whitelisted ? 1 : 0) - (a.whitelisted ? 1 : 0) || String(a.name || a.chatId).localeCompare(String(b.name || b.chatId))
+    })
+    if (rows.length === 0) {
+      var empty = document.createElement('li')
+      empty.className = 'hint'
+      empty.textContent = 'No chats yet: load them from Feishu, or add one by id.'
+      list.appendChild(empty)
+    }
+    rows.forEach(function (chat) {
+      var li = document.createElement('li')
+      var listenOptions = constants.listenModes.map(function (mode) {
+        return '<option value="' + esc(mode) + '"' + (chat.listen === mode ? ' selected' : '') + '>' + esc(mode) + '</option>'
+      }).join('')
+      li.innerHTML =
+        '<input type="checkbox" data-chat="' + esc(chat.chatId) + '" data-field="whitelisted"' + (chat.whitelisted ? ' checked' : '') + '>' +
+        '<span class="grow" title="' + esc(chat.chatId) + '">' + esc(chat.name || chat.chatId) + '</span>' +
+        '<select data-chat="' + esc(chat.chatId) + '" data-field="listen">' + listenOptions + '</select>' +
+        '<label class="hint"><input type="checkbox" data-chat="' + esc(chat.chatId) + '" data-field="allowProactiveWrites"' + (chat.allowProactiveWrites ? ' checked' : '') + '> proactive</label>'
+      list.appendChild(li)
+    })
+    var whitelisted = state.chats.filter(function (chat) { return chat.whitelisted })
+    var items = $('items-chat')
+    var members = $('member-chat')
+    var previousItems = items.value
+    var previousMembers = members.value
+    items.innerHTML = '<option value="">(none)</option>'
+    members.innerHTML = '<option value="">(pick a chat)</option>'
+    whitelisted.forEach(function (chat) {
+      var a = document.createElement('option')
+      a.value = chat.chatId
+      a.textContent = chat.name || chat.chatId
+      items.appendChild(a)
+      var b = document.createElement('option')
+      b.value = chat.chatId
+      b.textContent = chat.name || chat.chatId
+      members.appendChild(b)
+    })
+    var configuredItemsChat = status() && status().itemTopics ? status().itemTopics.chatId : null
+    items.value = configuredItemsChat || previousItems || ''
+    members.value = previousMembers || (whitelisted[0] ? whitelisted[0].chatId : '')
+  }
+
+  function renderOwners() {
+    var chips = $('owner-chips')
+    chips.innerHTML = ''
+    var owners = (status() && status().ownerOpenIds) || []
+    if (owners.length === 0) {
+      chips.innerHTML = '<span class="hint">No owner yet: Needs-you cards mention every owner listed here.</span>'
+    }
+    owners.forEach(function (openId) {
+      var chip = document.createElement('span')
+      chip.className = 'chip'
+      var member = (state.bot.members || []).filter(function (entry) { return entry.openId === openId })[0]
+      chip.innerHTML = '<span>' + esc(member ? member.name + ' · ' : '') + esc(openId) + '</span>'
+      var remove = document.createElement('button')
+      remove.type = 'button'
+      remove.title = 'Remove owner'
+      remove.textContent = '×'
+      remove.addEventListener('click', function () {
+        save({ ownerOpenIds: owners.filter(function (entry) { return entry !== openId }) })
+      })
+      chip.appendChild(remove)
+      chips.appendChild(chip)
+    })
+    var recent = $('recent-senders')
+    recent.innerHTML = ''
+    var senders = (status() && status().recentSenders) || []
+    if (senders.length === 0) {
+      recent.innerHTML = '<li class="hint">Nobody wrote to this Bot since it started.</li>'
+    }
+    senders.forEach(function (sender) {
+      var li = document.createElement('li')
+      li.innerHTML = '<span class="grow">' + esc(sender.name || sender.openId) + ' <span class="hint">' + esc(sender.openId) + '</span></span>'
+      var add = document.createElement('button')
+      add.type = 'button'
+      add.textContent = owners.indexOf(sender.openId) >= 0 ? 'Owner' : 'Make owner'
+      add.disabled = owners.indexOf(sender.openId) >= 0
+      add.addEventListener('click', function () { save({ ownerOpenIds: owners.concat([sender.openId]) }) })
+      li.appendChild(add)
+      recent.appendChild(li)
+    })
+    var members = $('members')
+    members.innerHTML = ''
+    var synced = state.bot.members || []
+    if (synced.length === 0) {
+      members.innerHTML = '<li class="hint">No members synced yet.</li>'
+    }
+    synced.forEach(function (member) {
+      var li = document.createElement('li')
+      li.innerHTML = '<span class="grow">' + esc(member.name || member.openId) + ' <span class="hint">' + esc(member.openId) + '</span></span>'
+      var add = document.createElement('button')
+      add.type = 'button'
+      add.textContent = owners.indexOf(member.openId) >= 0 ? 'Owner' : 'Make owner'
+      add.disabled = owners.indexOf(member.openId) >= 0
+      add.addEventListener('click', function () { save({ ownerOpenIds: owners.concat([member.openId]) }) })
+      li.appendChild(add)
+      members.appendChild(li)
+    })
+  }
+
+  function render() {
+    var bot = state.bot
+    var status = bot ? bot.status : null
+    text('bot-name', bot ? bot.name : 'Feishu')
+    if (!bot) {
+      text('bot-sub', 'No Bot on this host runs the Feishu channel yet.')
+      text('state-badge', 'Not set up')
+      $('state-badge').className = 'badge warn'
+      show('setup', true)
+      show('connection', false)
+      show('chats', false)
+      show('owner', false)
+      show('items', false)
+      return
+    }
+    text('bot-sub', status && status.configured
+      ? (status.botName ? status.botName + ' · ' : '') + (status.appId || '')
+      : 'No Feishu app connected to this Bot yet.')
+    var badge = $('state-badge')
+    badge.className = 'badge ' + (!status || !status.configured ? 'warn' : status.connected ? 'ok' : status.lastError ? 'err' : 'warn')
+    badge.textContent = !status || !status.configured ? 'Set up' : status.connected ? 'Connected' : status.enabled ? 'Ready' : 'Off'
+    show('connection', Boolean(status && status.configured))
+    show('chats', Boolean(status && status.configured))
+    show('owner', Boolean(status && status.configured))
+    show('items', Boolean(status && status.configured))
+    show('setup', true)
+    if (!status) { return }
+
+    $('app-id').value = status.appId || ''
+    $('brand').value = status.brand || 'feishu'
+    $('enabled').checked = Boolean(status.enabled)
+    $('direct-messages').checked = Boolean(status.directMessages)
+    $('read-only').checked = Boolean(status.readOnlyMode)
+    $('proactive-writes').checked = Boolean(status.allowProactiveWrites)
+    $('active-topic-hours').value = String(status.activeTopicHours == null ? 24 : status.activeTopicHours)
+    fillSelect('other-chats', constants.otherChatsPolicies, { none: 'Answer nothing', mentions: '@-mentions only', all: 'Every message' }, status.otherChats || 'none')
+    fillSelect('ack-emoji', constants.ackEmojiPresets, null, status.ackEmoji || 'OnIt')
+    var lanes = bot.lanes || []
+    var laneSelect = $('default-lane')
+    laneSelect.innerHTML = '<option value="">(Bot Home)</option>'
+    lanes.forEach(function (lane) {
+      if (lane.state === 'archived') { return }
+      var option = document.createElement('option')
+      option.value = lane.id
+      option.textContent = lane.name + ' (' + lane.slug + ')'
+      if (status.defaultInboundLaneId === lane.id) { option.selected = true }
+      laneSelect.appendChild(option)
+    })
+    if (!status.defaultInboundLaneId) { laneSelect.value = '' }
+    text('connection-hint', status.hasSecret
+      ? (status.encryptedStorage ? 'App Secret stored encrypted on this computer.' : 'App Secret stored without encryption on this computer.')
+      : 'No App Secret stored for this App ID.')
+    if (status.lastError) { notice(status.lastError, 'error') }
+
+    state.chats = (status.chats || []).map(function (chat) {
+      return { chatId: chat.chatId, name: chat.name || chat.chatId, listen: chat.listen || 'mentions', allowProactiveWrites: Boolean(chat.allowProactiveWrites), whitelisted: true }
+    })
+    ;(state.listed || []).forEach(function (chat) {
+      var existing = state.chats.filter(function (entry) { return entry.chatId === chat.chatId })[0]
+      if (existing) {
+        existing.name = chat.name || existing.name
+        return
+      }
+      state.chats.push({ chatId: chat.chatId, name: chat.name || chat.chatId, listen: chat.listen || 'mentions', allowProactiveWrites: Boolean(chat.allowProactiveWrites), whitelisted: Boolean(chat.whitelisted) })
+    })
+    renderChats()
+    $('items-enabled').checked = Boolean(status.itemTopics && status.itemTopics.enabled)
+    $('items-chat').value = (status.itemTopics && status.itemTopics.chatId) || $('items-chat').value || ''
+    fillSelect('items-mode', constants.newTopicModes, { route_and_reuse: 'Route into an existing Lane', create_item: 'Create a Bot Item' }, (status.itemTopics && status.itemTopics.newTopicMode) || 'route_and_reuse')
+    renderOwners()
+  }
+
+  async function load(botId) {
+    var snapshot = await request('feishu.snapshot', {})
+    if (!snapshot || snapshot.ok !== true) {
+      throw new Error((snapshot && snapshot.error) || 'Could not read the Feishu settings.')
+    }
+    state.bots = snapshot.bots || []
+    if (snapshot.constants) { constants = snapshot.constants }
+    var wanted = botId || state.botId || (state.bots[0] && state.bots[0].id) || null
+    state.botId = state.bots.some(function (bot) { return bot.id === wanted }) ? wanted : (state.bots[0] && state.bots[0].id) || null
+    state.bot = state.bots.filter(function (bot) { return bot.id === state.botId })[0] || null
+    state.listed = []
+    show('bot-picker', state.bots.length > 1)
+    renderBots()
+    render()
+  }
+
+  function patchFromForm() {
+    var whitelisted = state.chats.filter(function (chat) { return chat.whitelisted })
+    var itemsEnabled = $('items-enabled').checked
+    var itemsChatId = $('items-chat').value || null
+    var itemsChat = whitelisted.filter(function (chat) { return chat.chatId === itemsChatId })[0]
+    var existingItems = status() && status().itemTopics ? status().itemTopics : null
+    return {
+      enabled: $('enabled').checked,
+      directMessages: $('direct-messages').checked,
+      readOnlyMode: $('read-only').checked,
+      allowProactiveWrites: $('proactive-writes').checked,
+      activeTopicHours: Number($('active-topic-hours').value || 24),
+      otherChats: $('other-chats').value,
+      ackEmoji: $('ack-emoji').value,
+      defaultInboundLaneId: $('default-lane').value || null,
+      ownerOpenIds: (status() && status().ownerOpenIds) || [],
+      chats: whitelisted.map(function (chat) {
+        return { chatId: chat.chatId, name: chat.name, listen: chat.listen, allowProactiveWrites: Boolean(chat.allowProactiveWrites) }
+      }),
+      itemTopics: itemsEnabled && itemsChatId
+        ? Object.assign({}, existingItems || {}, { enabled: true, chatId: itemsChatId, chatName: itemsChat ? itemsChat.name : undefined, newTopicMode: $('items-mode').value })
+        : null
+    }
+  }
+
+  async function save(overrides) {
+    if (!state.botId) { return }
+    var patch = patchFromForm()
+    Object.keys(overrides || {}).forEach(function (key) { patch[key] = overrides[key] })
+    text('save-result', 'Saving…')
+    try {
+      var result = await request('feishu.save', { botId: state.botId, patch: patch })
+      if (!result || result.ok !== true) {
+        throw new Error((result && result.error) || 'The settings could not be saved.')
+      }
+      text('save-result', 'Saved.')
+      notice('')
+      await load(state.botId)
+      return result
+    } catch (error) {
+      text('save-result', error && error.message ? error.message : String(error))
+      notice(error && error.message ? error.message : String(error), 'error')
+    }
+  }
+
+  function wire() {
+    $('bot-select').addEventListener('change', function (event) {
+      state.botId = event.target.value
+      load(state.botId).catch(function (error) { notice(error.message, 'error') })
+    })
+    $('refresh').addEventListener('click', function () {
+      load(state.botId).catch(function (error) { notice(error.message, 'error') })
+    })
+    $('test').addEventListener('click', async function () {
+      text('setup-result', 'Testing…')
+      try {
+        var result = await request('feishu.test', {
+          botId: state.botId,
+          appId: $('app-id').value,
+          appSecret: $('app-secret').value || undefined,
+          brand: $('brand').value
+        })
+        text('setup-result', result && result.ok
+          ? 'Credential works: ' + (result.botName || 'bot') + ' (' + (result.chatCount == null ? 'chats unknown' : result.chatCount + ' chats') + ')'
+          : 'Failed: ' + ((result && result.error) || 'unknown error'))
+      } catch (error) {
+        text('setup-result', error.message)
+      }
+    })
+    $('connect').addEventListener('click', async function () {
+      if (!state.botId) { return }
+      text('setup-result', 'Connecting…')
+      try {
+        var result = await request('feishu.connect', {
+          botId: state.botId,
+          appId: $('app-id').value,
+          appSecret: $('app-secret').value || undefined,
+          brand: $('brand').value,
+          enabled: true
+        })
+        $('app-secret').value = ''
+        if (!result || result.ok !== true) {
+          throw new Error((result && result.error) || 'Connecting failed.')
+        }
+        text('setup-result', 'Connected.')
+        notice('')
+        await load(state.botId)
+      } catch (error) {
+        text('setup-result', error.message)
+        notice(error.message, 'error')
+      }
+    })
+    $('disconnect').addEventListener('click', async function () {
+      if (!state.botId) { return }
+      try {
+        var result = await request('feishu.disconnect', { botId: state.botId })
+        if (!result || result.ok !== true) {
+          throw new Error((result && result.error) || 'Disconnecting failed.')
+        }
+        notice('')
+        await load(state.botId)
+      } catch (error) {
+        notice(error.message, 'error')
+      }
+    })
+    $('load-chats').addEventListener('click', async function () {
+      text('chat-hint', 'Loading chats…')
+      try {
+        var result = await request('feishu.listChats', { botId: state.botId })
+        if (!result || result.ok !== true) {
+          throw new Error((result && result.error) || 'Loading chats failed.')
+        }
+        state.listed = result.chats || []
+        text('chat-hint', 'Loaded ' + state.listed.length + ' chats' + (result.hasMore ? ' (more available)' : '') + '.')
+        render()
+      } catch (error) {
+        text('chat-hint', error.message)
+      }
+    })
+    $('add-chat').addEventListener('click', function () {
+      var chatId = $('manual-chat').value.trim()
+      if (!chatId) { return }
+      if (!state.chats.some(function (chat) { return chat.chatId === chatId })) {
+        state.chats.push({ chatId: chatId, name: chatId, listen: 'mentions', allowProactiveWrites: false, whitelisted: true })
+      }
+      $('manual-chat').value = ''
+      render()
+      save({})
+    })
+    $('chat-list').addEventListener('change', function (event) {
+      var target = event.target
+      var chatId = target.getAttribute('data-chat')
+      var field = target.getAttribute('data-field')
+      if (!chatId || !field) { return }
+      var chat = state.chats.filter(function (entry) { return entry.chatId === chatId })[0]
+      if (!chat) { return }
+      if (field === 'whitelisted') { chat.whitelisted = target.checked }
+      if (field === 'allowProactiveWrites') { chat.allowProactiveWrites = target.checked }
+      if (field === 'listen') { chat.listen = target.value }
+      if (field === 'whitelisted') { render() }
+      save({})
+    })
+    $('add-owner').addEventListener('click', function () {
+      var openId = $('owner-input').value.trim()
+      if (!openId) { return }
+      var owners = (status() && status().ownerOpenIds) || []
+      if (owners.indexOf(openId) < 0) { owners = owners.concat([openId]) }
+      $('owner-input').value = ''
+      save({ ownerOpenIds: owners })
+    })
+    $('sync-members').addEventListener('click', async function () {
+      var chatId = $('member-chat').value
+      if (!chatId) { text('members-result', 'Pick a whitelisted chat first.'); return }
+      text('members-result', 'Syncing…')
+      try {
+        var result = await request('feishu.syncChatMembers', { botId: state.botId, chatId: chatId })
+        if (!result || result.ok !== true) {
+          throw new Error((result && result.error) || 'Syncing members failed.')
+        }
+        text('members-result', 'Added ' + result.added + ', updated ' + result.updated + ', skipped self ' + result.skippedSelf + '.')
+        await load(state.botId)
+      } catch (error) {
+        text('members-result', error.message)
+      }
+    })
+    $('sync-items').addEventListener('click', async function () {
+      text('items-result', 'Syncing open items…')
+      try {
+        var result = await request('feishu.syncOpenItems', { botId: state.botId })
+        if (!result || result.ok !== true) {
+          throw new Error((result && result.error) || 'Syncing items failed.')
+        }
+        text('items-result', 'Created ' + (result.created || 0) + ', reused ' + (result.reused || 0) + ', already linked ' + (result.alreadyLinked || 0) + ', failed ' + (result.failed || 0) + ' of ' + (result.totalOpen || 0) + '.')
+      } catch (error) {
+        text('items-result', error.message)
+      }
+    })
+    $('save').addEventListener('click', function () { save({}) })
+    $('items-enabled').addEventListener('change', function () {
+      if ($('items-enabled').checked && !$('items-chat').value) {
+        $('items-chat').value = $('member-chat').value || ''
+      }
+    })
+  }
+
+  wire()
+  ready().then(function (api) {
+    orca = api
+    return load(botIdFromFrameName())
+  }).catch(function (error) {
+    notice(error && error.message ? error.message : String(error), 'error')
+    text('bot-sub', 'Open this panel from a Bot’s Connectors list to change its Feishu settings.')
+  })
+})()
+</script>
+</body>
+</html>
