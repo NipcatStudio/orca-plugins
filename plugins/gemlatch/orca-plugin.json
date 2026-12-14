@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "engines": {
+    "orca": ">=1.4.276"
+  },
+  "id": "gemlatch",
+  "name": "GemLatch",
+  "version": "0.1.0",
+  "description": "Preview Gemini Web questions locally and connect each bot through its own GemLatch MCP endpoint.",
+  "repository": "https://github.com/NipcatStudio/orca-plugins",
+  "main": "worker.mjs",
+  "capabilities": [],
+  "contributes": {
+    "panels": [
+      {
+        "id": "gemlatch-preview",
+        "title": "GemLatch preview",
+        "icon": "bot",
+        "entry": "panel/preview.html",
+        "ui": "html"
+      }
+    ]
+  }
+}
