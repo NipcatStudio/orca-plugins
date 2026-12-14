@@ -92,6 +92,53 @@
           ]
         }
       ]
+    },
+    {
+      "id": "nipcatstudio.feishu-connector",
+      "source": {
+        "kind": "git",
+        "url": "https://github.com/NipcatStudio/orca-plugins.git",
+        "ref": "main",
+        "path": "plugins/feishu-connector"
+      },
+      "releases": [
+        {
+          "version": "0.2.0",
+          "commit": "e413e546643abe6a5ac1446d4d314d4d6eb57b90",
+          "contentHash": "7f2a1251a2f6e69ef5948cb71ffe6cc9be58c6830587bfd2db0358d86db7376c",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.309",
+          "name": "Feishu Connector",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "Feishu Settings"
+            },
+            {
+              "kind": "commands",
+              "name": "Feishu: Run Connector Diagnostics"
+            },
+            {
+              "kind": "commands",
+              "name": "Feishu: Show Redacted Config Summary"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "Feishu: Disconnected"
+            },
+            {
+              "kind": "localChannels",
+              "name": "Feishu",
+              "detail": "feishu"
+            }
+          ],
+          "capabilities": [
+            "settings:own",
+            "notifications:show",
+            "bots:channel"
+          ]
+        }
+      ]
     }
   ]
 }
