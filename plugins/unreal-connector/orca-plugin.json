@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "unreal-connector",
+  "name": "Unreal Connector",
+  "version": "0.1.0",
+  "description": "Shows authenticated ue-daemon health and Unreal editor status in Orca.",
+  "author": {
+    "name": "Orca Unreal Connector"
+  },
+  "repository": "https://github.com/NipcatStudio/orca-plugins",
+  "license": "MIT",
+  "engines": {
+    "orca": ">=1.4.276"
+  },
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "contributes": {
+    "statusBarItems": [
+      {
+        "id": "daemon",
+        "text": "daemon: off",
+        "icon": "plug",
+        "tone": "neutral",
+        "tooltip": "ue-daemon: not reachable. Start it with `ue daemon`."
+      },
+      {
+        "id": "engine",
+        "text": "UE: unknown",
+        "icon": "gauge",
+        "tone": "neutral",
+        "tooltip": "Unreal editor MCP: not probed yet."
+      }
+    ]
+  },
+  "capabilities": []
+}
