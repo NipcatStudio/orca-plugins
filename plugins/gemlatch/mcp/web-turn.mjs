@@ -32,6 +32,23 @@ export function limitStatus(notice) {
   return null
 }
 
+// Gemini can render a service failure as a finished message with Copy.
+// Match the entire reply so an explanation quoting the message is still an answer.
+const serviceErrors = new Set([
+  'I seem to be encountering an error. Can I try something else for you?',
+  "I'm having a hard time fulfilling your request. Can I help you with something else instead?",
+  'I encountered an error doing what you asked. Could you try again?',
+  'Something went wrong',
+  'Something went wrong. Please try again',
+  'There was an error generating a response',
+  'Unable to process your request',
+  '出了点问题',
+  '出了点问题，请重试',
+  '发生错误，请重试',
+  '出现错误，请重试',
+  '我遇到了一些问题'
+])
+
 export function classifyTurn(state, { stable, expired }) {
   if (state.approval_card_visible) {
     return stable || expired ? 'needs_human' : null
@@ -42,7 +59,7 @@ export function classifyTurn(state, { stable, expired }) {
   if (state.conflict) {
     return 'session_conflict'
   }
-  const limit = limitStatus(state.notice)
+  const limit = limitStatus(state.notice) || limitStatus(state.text)
   if (limit) {
     return limit
   }
@@ -53,16 +70,17 @@ export function classifyTurn(state, { stable, expired }) {
     return 'timeout'
   }
   if (!state.generating && state.finished && stable) {
-    if (!state.bound || !state.text?.trim() || /<<<GL_RESULT/i.test(state.text)) {
+    const text = state.text?.trim()
+    if (!state.bound || !text || /<<<GL_RESULT/i.test(text)) {
       return 'completed_unreported'
     }
-    return 'completed'
+    return serviceErrors.has(text.replace(/[.。]$/u, '')) ? 'failed' : 'completed'
   }
   return null
 }
 
 // Runs only inside the newly created target. No page-derived code is evaluated.
-function inspectPage(action, prompt) {
+function inspectPage(action, prompt, expanded) {
   const visible = (el) => el && el.getClientRects().length && el.checkVisibility()
   const all = (selector) => [...document.querySelectorAll(selector)].filter(visible)
   const labels = all('button, [role=button]').map((el) => ({
@@ -77,7 +95,8 @@ function inspectPage(action, prompt) {
   const generating = labels.some(({ label }) =>
     /^(?:stop(?: generating| response)?|停止(?:生成|回复|回答)?)$/i.test(label)
   )
-  const editor = all('rich-textarea .ql-editor[contenteditable=true]')[0]
+  const editors = all('rich-textarea .ql-editor[contenteditable=true]')
+  const editor = editors.length === 1 ? editors[0] : null
   const users = all('user-query')
   const responses = all('model-response')
   const response = responses.at(-1)
@@ -92,19 +111,22 @@ function inspectPage(action, prompt) {
     /^\/(?:u\/\d+\/)?app\/?$/.test(location.pathname) && !users.length && !responses.length
   const ready =
     fresh &&
+    document.readyState === 'complete' &&
     editor &&
     document.querySelector('a[href*="SignOutOptions"]') &&
     !generating &&
     !approval &&
-    !login
+    !login &&
+    !notices.some(el => el.innerText?.trim() && el.matches('[role=alert], [role=dialog], mat-snack-bar-container'))
   const normalize = (s) => s.trim().replace(/\s+/gu, ' ')
   let acted = false
-  let point
   if (ready && action === 'focus' && !editor.innerText.trim()) {
     editor.focus()
     acted = document.activeElement === editor
   }
-  if (ready && action === 'send' && editor.innerText.trim().replace(/\n\n/g, '\n') === prompt) {
+  // Compare the entire editor, allowing only Quill's paragraph separator.
+  if (ready && (action === 'send' || action === 'submit') &&
+      editor.innerText.trim().replace(/\n\n/g, '\n') === prompt) {
     const button = labels.find(
       ({ el, label }) =>
         el.tagName === 'BUTTON' &&
@@ -117,15 +139,39 @@ function inspectPage(action, prompt) {
       const x = rect.x + rect.width / 2
       const y = rect.y + rect.height / 2
       if (button.el.contains(document.elementFromPoint(x, y))) {
-        point = { x, y }
+        // A background tab can drop coordinate input. Activate only the verified send control.
+        if (action === 'submit') button.el.click()
         acted = true
       }
     }
   }
   const query = users[0]?.querySelector('.query-text') ?? users[0]
+  // Gemini prepends a screen-reader heading containing a shortened duplicate.
+  // Its collapsed paragraphs still carry the full body, even below the clip.
+  const lines = query ? [...query.querySelectorAll(':scope > .query-text-line')] : []
+  const values = lines.length
+    ? [lines.map(line => line.textContent).join('\n')]
+    : query ? [query.innerText, query.textContent] : []
+  const expected = normalize(prompt)
+  const bound = values.some(value => normalize(value) === expected ||
+    (!lines.length && normalize(value) === normalize(prompt.replace('\n', ''))))
+  // A truncated preview can justify expanding the query, never accepting a reply.
+  if (!bound && !expanded && action === 'read' && users.length === 1 &&
+      !login && !approval && responses.length <= 1 && prompt.length > 1024) {
+    const prefix = normalize(values[0]).replace(/(?:…|\.{3})$/, '').trimEnd()
+    if (prefix.length >= 128 && expected.startsWith(prefix)) {
+      const more = [...users[0].querySelectorAll('button[aria-expanded=false]')].find(el =>
+        visible(el) && !el.disabled && /^(?:expand|show more|展开|显示更多)$/i.test(
+          (el.getAttribute('aria-label') || el.innerText).trim()))
+      if (more) {
+        more.click()
+        expanded = true
+      }
+    }
+  }
   return {
     acted,
-    point,
+    expanded,
     path: location.pathname,
     login,
     generating,
@@ -134,16 +180,10 @@ function inspectPage(action, prompt) {
       users.length > 1 ||
       responses.length > 1 ||
       (action !== 'read' && !fresh) ||
-      (action === 'focus' && !!editor?.innerText.trim()),
-    notice: `${notices.map((el) => el.innerText).join('\n')}\n${text}`,
+      editors.length > 1 || (action === 'focus' && !!editor?.innerText.trim()),
+    notice: notices.map((el) => el.innerText).join('\n'),
     error: notices.some((el) => /something went wrong|出现错误|出了点问题/i.test(el.innerText)),
-    bound:
-      !!query &&
-      [query.innerText, query.textContent].some(
-        (value) =>
-          normalize(value).includes(normalize(prompt)) ||
-          normalize(value).includes(normalize(prompt.replace('\n', '')))
-      ),
+    bound,
     finished: !!response?.querySelector(
       'message-actions copy-button, message-actions button[aria-label="复制"], message-actions button[aria-label="Copy"]'
     ),
@@ -151,13 +191,18 @@ function inspectPage(action, prompt) {
   }
 }
 
-async function connect(port, deadline) {
+async function connect(port, deadline, shutdown) {
+  const timeout = AbortSignal.timeout(Math.max(1, deadline - Date.now()))
+  const signal = shutdown ? AbortSignal.any([shutdown, timeout]) : timeout
   const response = await fetch(`http://127.0.0.1:${port}/json/version`, {
     redirect: 'error',
-    signal: AbortSignal.timeout(Math.max(1, deadline - Date.now()))
+    signal
   })
+  if (!response.ok) throw new Error('CDP unavailable')
   const url = new URL((await response.json()).webSocketDebuggerUrl)
-  if (url.origin !== `ws://127.0.0.1:${port}` || !url.pathname.startsWith('/devtools/browser/')) {
+  signal.throwIfAborted()
+  if (url.username || url.password || url.origin !== `ws://127.0.0.1:${port}` ||
+      !url.pathname.startsWith('/devtools/browser/')) {
     throw new Error('Expected local Chrome')
   }
   const socket = new WebSocket(url)
@@ -171,50 +216,66 @@ async function connect(port, deadline) {
   }
   socket.onclose = closed
   socket.onmessage = ({ data }) => {
-    const message = JSON.parse(data)
-    pending.get(message.id)?.(message)
+    try {
+      const message = JSON.parse(data)
+      pending.get(message.id)?.(message)
+    } catch {
+      closed()
+      socket.close()
+    }
   }
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(
-      () => {
-        socket.close()
-        reject(new Error('CDP timeout'))
-      },
-      Math.max(1, deadline - Date.now())
-    )
+    const abort = () => {
+      socket.close()
+      reject(new Error('CDP unavailable'))
+    }
+    signal.addEventListener('abort', abort, { once: true })
     socket.onopen = () => {
-      clearTimeout(timer)
+      signal.removeEventListener('abort', abort)
       resolve()
     }
     socket.onerror = () => {
-      clearTimeout(timer)
+      signal.removeEventListener('abort', abort)
       reject(new Error('CDP unavailable'))
     }
   })
+  // Interrupt in-flight work on stdin EOF but allow the temporary tab to be closed.
+  const interrupt = () => {
+    for (const cb of pending.values()) if (!cb.cleanup) cb({ error: true })
+  }
+  shutdown?.addEventListener('abort', interrupt, { once: true })
   function call(method, params = {}, sessionId) {
     return new Promise((resolve, reject) => {
+      const cleanup = method === 'Target.closeTarget'
+      // Once creation is in flight, collect its ID even on EOF or deadline.
+      const creating = method === 'Target.createTarget'
+      if (!cleanup) signal.throwIfAborted()
+      if (socket.readyState !== WebSocket.OPEN) throw new Error('CDP unavailable')
       const id = ++sequence
       const timer = setTimeout(
         () => pending.get(id)?.({ error: true }),
-        Math.max(1, deadline - Date.now())
+        cleanup ? 1000 : Math.max(creating ? 3000 : 1, deadline - Date.now())
       )
       pending.set(id, (message) => {
         clearTimeout(timer)
         pending.delete(id)
         if (message.error || message.result?.exceptionDetails) {
-          reject(
-            new Error(
-              `CDP call failed: ${method} ${message.error?.code ?? message.result?.exceptionDetails?.text}`
-            )
-          )
+          reject(new Error('CDP call failed'))
         } else {
           resolve(message.result)
         }
       })
+      pending.get(id).cleanup = cleanup || creating
       socket.send(JSON.stringify({ id, method, params, sessionId }))
     })
   }
-  return { call, close: () => socket.close() }
+  return {
+    call,
+    close() {
+      shutdown?.removeEventListener('abort', interrupt)
+      socket.close()
+    }
+  }
 }
 
 function chatId(url) {
@@ -228,23 +289,21 @@ function chatId(url) {
   )
 }
 
-export async function askGeminiWeb({ port, prompt, timeoutMs }, open = connect) {
+export async function askGeminiWeb({ port, prompt, timeoutMs, signal }) {
   const deadline = Date.now() + timeoutMs
-  let browser, targetId, chat, finalStatus
+  let browser, targetId, chat
   let submitted = false
+  let expanded = false
   let sent = false
-  const done = (status, text) => {
-    finalStatus = status
-    return {
-      status,
-      exit_code: codes[status],
-      sent,
-      chat_url: chat ? `${ENTRY}/${chat}` : null,
-      text
-    }
-  }
+  const done = (status, text) => ({
+    status,
+    exit_code: codes[status],
+    sent,
+    chat_url: chat ? `${ENTRY}/${chat}` : null,
+    ...(status === 'completed' ? { untrusted_text: text } : {})
+  })
   try {
-    browser = await open(port, deadline)
+    browser = await connect(port, deadline, signal)
     const { call } = browser
     const { targetInfos } = await call('Target.getTargets')
     const existing = new Set(
@@ -257,7 +316,9 @@ export async function askGeminiWeb({ port, prompt, timeoutMs }, open = connect) 
     const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true })
     // Let Gemini render animation frames in the background without activating the user's window.
     await call('Emulation.setFocusEmulationEnabled', { enabled: true }, sessionId)
-    await call('Page.navigate', { url: ENTRY, transitionType: 'typed' }, sessionId)
+    const navigation = await call('Page.navigate', { url: ENTRY, transitionType: 'typed' }, sessionId)
+    if (navigation?.errorText?.includes('TIMED_OUT')) return done('timeout')
+    if (navigation?.errorText) return done('failed')
     let action = 'focus'
     let last,
       since = 0,
@@ -282,13 +343,14 @@ export async function askGeminiWeb({ port, prompt, timeoutMs }, open = connect) 
         const { result } = await call(
           'Runtime.evaluate',
           {
-            expression: `location.origin === 'https://gemini.google.com' && (${inspectPage.toString()})('${action}',${JSON.stringify(prompt)})`,
+            expression: `location.origin === 'https://gemini.google.com' && (${inspectPage.toString()})('${action}',${JSON.stringify(prompt)},${expanded})`,
             returnByValue: true
           },
           sessionId
         )
         const state = result.value
         if (state) {
+          expanded = state.expanded === true
           if (submitted && state.bound) {
             sent = true
           }
@@ -314,11 +376,19 @@ export async function askGeminiWeb({ port, prompt, timeoutMs }, open = connect) 
             return done(status, state.text)
           }
           if (state.acted && action === 'send' && Date.now() - insertedAt >= 1800) {
-            const click = { ...state.point, button: 'left', clickCount: 1 }
-            await call('Input.dispatchMouseEvent', { ...click, type: 'mousePressed' }, sessionId)
-            await call('Input.dispatchMouseEvent', { ...click, type: 'mouseReleased' }, sessionId)
-            submitted = true
-            action = 'read'
+            // Recheck the fresh chat, editor, approvals and hit test in the same DOM task as the click.
+            const click = await call(
+              'Runtime.evaluate',
+              {
+                expression: `location.origin === 'https://gemini.google.com' && (${inspectPage.toString()})('submit',${JSON.stringify(prompt)}).acted`,
+                returnByValue: true
+              },
+              sessionId
+            )
+            if (click.result.value === true) {
+              submitted = true
+              action = 'read'
+            }
           }
           if (state.acted && action === 'focus') {
             await call('Input.insertText', { text: prompt }, sessionId)
@@ -327,14 +397,20 @@ export async function askGeminiWeb({ port, prompt, timeoutMs }, open = connect) 
           }
         }
       }
-      await delay(Math.min(350, Math.max(0, deadline - Date.now())))
+      await delay(Math.min(350, Math.max(0, deadline - Date.now())), undefined, { signal })
     }
     return done(last === 'approval' ? 'needs_human' : 'timeout')
   } catch {
     return done(Date.now() >= deadline ? 'timeout' : 'cdp_unavailable')
   } finally {
-    if (targetId && finalStatus !== 'needs_human' && (!submitted || finalStatus === 'completed')) {
-      await browser.call('Target.closeTarget', { targetId }).catch(() => {})
+    if (targetId) {
+      const result = await browser.call('Target.closeTarget', { targetId }).catch(() => null)
+      if (!result?.success) {
+        // A dropped WebSocket must not strand the owned tab.
+        await fetch('http://127.0.0.1:' + port + '/json/close/' + encodeURIComponent(targetId), {
+          redirect: 'error', signal: AbortSignal.timeout(1500)
+        }).catch(() => {})
+      }
     }
     browser?.close()
   }
