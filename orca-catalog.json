@@ -726,6 +726,21 @@
       },
       "releases": [
         {
+          "version": "0.2.0",
+          "commit": "c228a372f28ddd556b11d983596988b00bb889c0",
+          "contentHash": "8941bcfe7360ca1522c8ace29081aaaab6d0b5d481baecf92f6a20dcaf7940e1",
+          "execution": "declarative",
+          "minimumOrca": "1.4.310",
+          "name": "GemLatch",
+          "contributes": [
+            {
+              "kind": "mcpServers",
+              "name": "gemlatch",
+              "detail": "Bundled JavaScript \"mcp/server.mjs\" [] {}"
+            }
+          ]
+        },
+        {
           "version": "0.1.0",
           "commit": "3124c535f731112bbb192a89b2bfb11d1db462f5",
           "contentHash": "b9464205f5ee2acc1b9fa55cb5e41fb52191c757fbea7a379964ecd52b96a234",
